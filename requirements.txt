@@ -1,0 +1,13 @@
+﻿pandas
+numpy
+matplotlib
+seaborn
+scikit-learn
+scipy
+joblib
+nltk
+jupyter
+torch
+transformers>=4.41
+datasets
+accelerate
