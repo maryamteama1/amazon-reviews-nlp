@@ -1,0 +1,24 @@
+{
+  "total_reviews_analyzed": 20000,
+  "total_flagged": 1652,
+  "flagged_rate_pct": 8.26,
+  "tau_a": 1.15,
+  "thr_b": 0.58,
+  "thr_hybrid": 0.54,
+  "avg_delta_flagged": 0.8694,
+  "avg_risk_flagged": 0.8058,
+  "num_topics_discovered": 31,
+  "outlier_count": 428,
+  "pattern_counts": {
+    "Headline-body / contextual conflict": 1205,
+    "High rating, negative text": 375,
+    "Low rating, positive text": 72
+  },
+  "score_counts_flagged": {
+    "1": 92,
+    "2": 84,
+    "3": 547,
+    "4": 340,
+    "5": 589
+  }
+}
