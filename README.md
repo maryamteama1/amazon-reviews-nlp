@@ -1,85 +1,83 @@
 # Amazon Reviews: Rating–Sentiment Contradiction Detection
 
-An NLP project that investigates whether Amazon customer reviews' written content agrees with their numerical star ratings, and explores recurring themes in negative customer feedback.
+An end-to-end NLP project that detects inconsistencies between Amazon customer star ratings and the sentiment or content of their written reviews.
 
-> **Current Status:** The repository currently includes data exploration and preprocessing, traditional machine learning baselines, an expected-rating residual experiment, LDA topic modeling, saved models, evaluation results, and visualizations. Transformer-based models and the Streamlit application are planned but are not implemented in the current repository snapshot.
-
----
+The project combines traditional machine learning, transformer-based models, hybrid prediction, and topic modeling to identify and analyze contradictory customer feedback.
 
 ## Table of Contents
 
-- [Problem Overview](#problem-overview)
-- [Project Objectives](#project-objectives)
-- [Dataset](#dataset)
-- [Methodology](#methodology)
-- [Implemented Models](#implemented-models)
-- [Results](#results)
-- [Negative Review Topic Analysis](#negative-review-topic-analysis)
-- [Visualizations](#visualizations)
-- [Repository Structure](#repository-structure)
-- [How to Run](#how-to-run)
-- [Saved Artifacts](#saved-artifacts)
-- [Limitations and Future Work](#limitations-and-future-work)
+1. Problem Statement
+2. Project Workflow
+3. Dataset and Labeling
+4. Implemented Techniques
+5. Modeling Architecture
+6. Experiments and Results
+7. Topic Modeling and Root-Cause Analysis
+8. Streamlit Application
+9. Repository Structure
+10. Installation and Usage
+11. Artifacts and Data Management
+12. Limitations and Future Work
 
 ---
 
-## Problem Overview
+## 1. Problem Statement
 
-Customer reviews provide two important types of feedback:
+Amazon reviews contain two complementary signals:
 
-- **Star Rating:** A numerical score from 1 to 5.
-- **Review Text:** The customer's written description of their experience.
+- **Star Rating:** The numerical score submitted by the customer (1–5).
+- **Review Content:** The headline and written review describing the customer's experience.
 
-Sometimes these two signals contradict each other. For example:
+These signals do not always agree.
 
-- A review contains strongly negative language but has a 5-star rating.
-- A review expresses positive opinions but has a 1-star rating.
-- A review headline and its body express different sentiments.
+Examples:
+- A strongly negative review with a 5-star rating.
+- A positive review with a 1-star rating.
+- A headline whose meaning conflicts with the review body.
 
-This project aims to investigate these inconsistencies using NLP techniques and machine learning models.
+The project aims to:
 
-It also explores negative customer reviews to identify recurring complaint themes and understand the main reasons behind customer dissatisfaction.
+- Detect rating–text contradictions.
+- Compare traditional ML and transformer-based approaches.
+- Combine multiple model predictions into a hybrid contradiction-risk score.
+- Discover recurring themes among contradictory reviews.
 
-## Project Objectives
+## 2. Project Workflow
 
-1. Explore and preprocess Amazon customer reviews.
-2. Construct synthetic examples of rating–sentiment contradictions.
-3. Extract textual features using TF-IDF and N-grams.
-4. Train and compare traditional machine learning models.
-5. Evaluate an expected-rating residual approach.
-6. Discover recurring complaint themes using LDA topic modeling.
-7. Save trained models, evaluation results, and visualizations.
+The project consists of four main stages:
 
-## Dataset
+1. **Data Preparation:** Cleaning and inspecting Amazon reviews, preparing sentiment-related fields, and generating synthetic contradiction examples.
+2. **Traditional ML Baselines:** Using TF-IDF and n-gram features with Logistic Regression and Linear SVM.
+3. **Transformer Modeling:** Training RoBERTa models for expected-rating prediction and contradiction classification.
+4. **Inference and Root-Cause Analysis:** Combining model outputs, detecting contradictions, and discovering recurring topics using BERTopic.
 
-The project uses an Amazon Customer Reviews dataset containing:
+## 3. Dataset and Labeling
 
-- **568,454 original reviews**
-- **10 original columns**
+The project uses the Amazon Fine Food Reviews dataset, containing approximately **568,454 reviews**.
 
-Main columns include:
+Important features:
 
 | Column | Description |
 |---|---|
-| `Score` | Customer star rating (1–5) |
-| `Summary` | Review headline |
-| `Text` | Full review text |
-| `ProductId` | Product identifier |
-| `UserId` | Customer identifier |
-| `Time` | Review timestamp |
+| Score | Original customer rating (1–5) |
+| Summary | Review headline |
+| Text | Full review body |
+| ProductId | Product identifier |
+| UserId | Customer identifier |
+| Time | Review timestamp |
 
-### Data Cleaning and Preprocessing
+### Data Preparation
 
-The initial EDA and cleaning notebook performs:
+The preparation workflow includes:
 
-- Missing-value analysis.
-- Duplicate detection and removal.
-- Invalid record filtering.
-- Sentiment label creation.
-- Text normalization.
-- Train, validation, and test splitting.
+- Missing-value inspection and handling.
+- Duplicate inspection and filtering.
+- Rating and sentiment analysis.
+- Light and deep text cleaning.
+- Train, validation, and test preparation.
+- Creation of a separate real-review sample.
 
-Sentiment labels are defined as:
+Sentiment categories:
 
 | Rating | Sentiment |
 |---|---|
@@ -87,269 +85,244 @@ Sentiment labels are defined as:
 | 3 | Neutral |
 | 4–5 | Positive |
 
-After the main cleaning stage, the dataset contains approximately **393,871 rows**.
+### Synthetic Contradiction Generation
 
-Two text-cleaning approaches are prepared:
+Since the original dataset does not contain ground-truth contradiction labels, controlled synthetic examples are generated.
 
-**1. Light Cleaning**
-- Removes HTML tags.
-- Removes URLs.
-- Normalizes extra whitespace.
-- Preserves punctuation, casing, and stopwords.
-
-**2. Deep Cleaning**
-- Converts text to lowercase.
-- Removes punctuation and numbers.
-- Removes English stopwords.
-- Applies lemmatization.
-
-A separate sample of 20,000 real reviews is reserved with its original ratings unchanged.
-
-### Synthetic Contradiction Dataset
-
-Since the original dataset does not contain explicit contradiction labels, controlled synthetic examples are generated.
-
-The traditional ML experiment uses a balanced dataset of 10,000 samples:
+The baseline experiment uses a balanced dataset of **10,000 samples**:
 
 | Split | Samples |
 |---|---:|
 | Training | 8,000 |
 | Validation | 1,000 |
-| Test | 1,000 |
+| Testing | 1,000 |
 | **Total** | **10,000** |
 
-Three contradiction patterns are generated:
+Three contradiction patterns are considered:
 
-1. **Rating Inversion:** Switching positive ratings to negative ratings and vice versa.
-2. **Rating Shift:** Moving ratings across the positive/negative boundary (2 ↔ 4).
-3. **Headline Swap:** Replacing a review headline with one from a review expressing the opposite sentiment.
+- **Rating Inversion:** Reversing the rating polarity.
+- **Rating Shift:** Moving a rating across the positive/negative boundary.
+- **Headline Swap:** Replacing a review headline with one associated with an opposing sentiment.
 
-The synthetic dataset contains equal numbers of consistent and contradictory examples.
+These synthetic labels provide controlled training and evaluation examples but are not human-confirmed labels for naturally occurring contradictions.
 
-These labels are artificially generated for controlled model training and evaluation; they are not human-confirmed labels for naturally occurring contradictions.
+## 4. Implemented Techniques
 
----
+### Text Preprocessing and Feature Extraction
 
-## Methodology
+- HTML and URL cleanup.
+- Light and deep text cleaning.
+- TF-IDF Vectorization.
+- Unigrams and Bigrams.
+- Review body and headline representations.
+- Rating-polarity interaction features.
 
-### 1. Exploratory Data Analysis and Preprocessing
+### Traditional Machine Learning
 
-Notebook: `notebooks/01_eda_and_cleaning.ipynb`
+- Logistic Regression.
+- Linear Support Vector Machine (Linear SVM).
+- Expected-rating prediction.
+- Residual-based contradiction detection.
 
-This stage includes:
+### Transformer-Based NLP
 
-- Dataset inspection.
-- Missing-value and duplicate analysis.
-- Rating distribution analysis.
-- Review length analysis.
-- Sentiment label generation.
-- Text cleaning.
-- Dataset splitting.
+- RoBERTa fine-tuning.
+- Five-class expected-rating prediction.
+- Binary contradiction classification.
+- Context-aware rating and text fusion.
+- Hybrid prediction and calibration.
 
-### 2. TF-IDF and N-gram Feature Extraction
+### Evaluation Techniques
 
-Notebook: `notebooks/02_baseline_ml_and_topic_modeling.ipynb`
+- Accuracy.
+- Precision.
+- Recall.
+- F1-score.
+- Macro-F1.
+- ROC-AUC.
+- PR-AUC.
+- Mean Absolute Error (MAE).
+- Expected Calibration Error (ECE).
+- Confusion Matrix.
+- Bootstrap confidence intervals.
+- Paired model comparisons.
 
-TF-IDF is used to represent review text numerically.
+### Topic Modeling
 
-Both unigrams and bigrams are included to capture individual words and short phrases such as:
+- Latent Dirichlet Allocation (LDA).
+- BERTopic.
+- Sentence-Transformer embeddings.
+- UMAP dimensionality reduction.
+- HDBSCAN clustering.
+- CountVectorizer for topic representation.
 
-- `good`
-- `not good`
-- `very bad`
+## 5. Modeling Architecture
 
-Main configuration:
+The project uses two complementary transformer tracks.
 
-| Parameter | Review Body | Headline |
-|---|---:|---:|
-| Maximum Features | 30,000 | 10,000 |
-| N-gram Range | (1, 2) | (1, 2) |
-| Minimum Document Frequency | 2 | 2 |
-| Maximum Document Frequency | 0.9 | 0.9 |
-| Sublinear TF | True | True |
+### Track A — Expected Rating Prediction
 
-The vectorizers are fitted on the training data only.
+**Input:** Review body only.
 
-### 3. Rating–Text Interaction Features
+A RoBERTa model predicts a probability distribution over the five possible star ratings.
 
-The project uses rating-polarity interaction features to capture the relationship between review wording and its star rating.
+Instead of using only the most likely rating, the expected rating is calculated:
 
-Rating polarity is defined as:
+\[
+\hat r = \sum_{k=1}^{5} k \times P(k \mid text)
+\]
 
-- +1 for ratings 4 and 5.
-- -1 for ratings 1 and 2.
+The rating residual is:
 
-The TF-IDF representation is multiplied by this polarity signal.
+\[
+\delta = |r - \hat r|
+\]
 
-A plain text-plus-rating representation is also tested for comparison.
+Where:
 
-### 4. Traditional Machine Learning Models
+- \(r\): Submitted rating.
+- \(\hat r\): Expected rating predicted from review text.
+- \(\delta\): Difference between submitted and expected ratings.
 
-Two supervised classification models are implemented:
+A validation-selected threshold is used to identify suspicious rating mismatches.
 
-- Logistic Regression
-- Linear Support Vector Machine (Linear SVM)
+### Track B — Context-Aware Fusion
 
-Models are trained using the same feature representation and evaluated using:
+**Input:** Submitted rating, review headline, and review body.
 
-- Accuracy
-- Precision
-- Recall
-- F1-score
-- ROC-AUC
-- PR-AUC
+The input is structured as:
 
-The validation set is used for model selection, while the test set is reserved for final evaluation.
+`Rating: 5/5 | Headline: ... | Review: ...`
 
-### 5. Expected Rating Residual Experiment
+RoBERTa performs binary classification to predict whether the review contains a rating–text contradiction.
 
-A separate approach predicts the expected star rating using review text alone.
+This approach captures contextual information and headline–body mismatches.
 
-The absolute difference between the submitted rating and the predicted expected rating is calculated:
+### Hybrid Contradiction Detector
 
-`Residual = |Submitted Rating - Expected Rating|`
+The hybrid model combines two signals:
 
-A review is flagged when its residual reaches a selected threshold.
+- Normalized rating residual from Track A.
+- Contradiction probability from Track B.
 
-The threshold is selected using validation data.
+A Logistic Regression model combines these signals to generate a final contradiction risk score.
 
-This approach uses the review body only, so it cannot detect headline-swap contradictions.
+The inference pipeline provides:
 
-### 6. Topic Modeling with LDA
+- Expected rating.
+- Rating residual.
+- Track B contradiction probability.
+- Final risk score.
+- Contradiction prediction.
+- Mismatch pattern.
+- Human-readable explanation.
 
-Latent Dirichlet Allocation (LDA) is applied to 20,000 negative reviews to discover recurring themes.
+## 6. Experiments and Results
 
-Different topic counts are evaluated using UMass coherence.
+### Traditional ML Baseline
 
-Five topics are selected in the saved experiment.
-
-The topics are interpreted using their keywords and representative reviews.
-
----
-
-## Implemented Models
-
-| Component | Status |
-|---|---|
-| TF-IDF and N-gram features | Implemented |
-| Rating-polarity interaction features | Implemented |
-| Logistic Regression | Implemented |
-| Linear SVM | Implemented |
-| Expected-rating residual baseline | Implemented |
-| LDA topic modeling | Implemented |
-| RoBERTa expected-rating model | Planned |
-| RoBERTa multimodal fusion model | Planned |
-| BERTopic root-cause analysis | Planned |
-| Streamlit application | Planned |
-
----
-
-## Results
-
-### Validation Results
-
-The following results were obtained on the balanced validation set of 1,000 samples.
+Validation results on the balanced synthetic validation set:
 
 | Model | Accuracy | Precision | Recall | F1-score | ROC-AUC | PR-AUC |
 |---|---:|---:|---:|---:|---:|---:|
 | Logistic Regression | 0.872 | 0.881 | 0.860 | 0.870 | 0.936 | 0.929 |
-| Linear SVM | **0.878** | **0.886** | **0.868** | **0.877** | **0.937** | **0.930** |
+| **Linear SVM** | **0.878** | **0.886** | **0.868** | **0.877** | **0.937** | **0.930** |
 
-Linear SVM achieved the highest validation F1-score and was selected for final test evaluation.
+Linear SVM achieved the highest validation F1-score.
 
-The difference between the two models is relatively small.
+### Feature Ablation
 
-### Feature Ablation Results
-
-The experiment compares two feature representations:
+Comparison between different feature representations:
 
 | Feature Representation | Accuracy | F1-score | ROC-AUC | PR-AUC |
 |---|---:|---:|---:|---:|
-| Text + Rating Side by Side | 0.512 | 0.526 | 0.534 | 0.540 |
-| Text × Rating Polarity | **0.872** | **0.870** | **0.936** | **0.929** |
+| Text + Rating | 0.512 | 0.526 | 0.534 | 0.540 |
+| **Text × Rating Polarity** | **0.872** | **0.870** | **0.936** | **0.929** |
 
-The interaction-based representation significantly improves validation performance compared with simply combining text and rating features side by side.
+Rating-polarity interaction features significantly improved contradiction detection.
 
-### Final Test Results
+### Final Baseline Test Results
 
-| Model | Accuracy | Precision | Recall | F1-score | ROC-AUC | PR-AUC |
+| Approach | Accuracy | Precision | Recall | F1-score | ROC-AUC | PR-AUC |
 |---|---:|---:|---:|---:|---:|---:|
-| Linear SVM | **0.861** | **0.859** | **0.864** | **0.861** | **0.936** | **0.937** |
-| Rating Residual (τ = 0.8) | 0.715 | 0.704 | 0.742 | 0.722 | 0.793 | 0.830 |
+| **Linear SVM** | **0.861** | **0.859** | **0.864** | **0.861** | **0.936** | **0.937** |
+| Rating Residual | 0.715 | 0.704 | 0.742 | 0.722 | 0.793 | 0.830 |
 
-The Linear SVM achieved the best overall performance on the synthetic test set.
+The results are measured on the synthetic test set and should not be interpreted as performance on naturally occurring contradictions.
 
-**Important:** These metrics measure performance on artificially generated, balanced contradiction examples. They should not be interpreted as real-world performance on naturally occurring Amazon reviews.
+### Transformer Experiments
 
-The human-annotated Gold Standard evaluation set described in the project plan has not yet been evaluated in the current baseline notebook.
+The transformer experiment notebook includes:
 
----
+- Track A training and evaluation.
+- Track B training and evaluation.
+- Hybrid model training.
+- Expected-rating MAE evaluation.
+- Threshold selection.
+- Calibration analysis.
+- Comparison with traditional ML baselines.
+- Bootstrap confidence intervals.
+- Paired bootstrap comparisons.
 
-## Negative Review Topic Analysis
+Transformer metrics are reported through the experiment notebook rather than hard-coded here, so the latest completed run remains the source of truth.
 
-LDA identifies five main topics in the negative review sample.
+## 7. Topic Modeling and Root-Cause Analysis
 
-| Topic | Identified Theme |
+Two topic-modeling approaches are included.
+
+### LDA
+
+Latent Dirichlet Allocation is used to explore recurring themes in negative customer reviews.
+
+### BERTopic
+
+BERTopic is used to discover recurring themes among real reviews flagged by the contradiction detector.
+
+The pipeline uses:
+
+- Sentence embeddings from `all-MiniLM-L6-v2`.
+- UMAP for dimensionality reduction.
+- HDBSCAN for clustering.
+- CountVectorizer for topic representation.
+
+The analysis generates:
+
+- Topic summaries.
+- Representative review examples.
+- Contradiction-pattern breakdowns.
+- Topic visualizations.
+
+## 8. Streamlit Application
+
+The project includes a Streamlit interface.
+
+Run it using:
+
+```bash
+streamlit run app/streamlit_app.py
+```
+
+Current application tabs:
+
+| Tab | Status |
 |---|---|
-| 0 | Pet Food & Formula Changes |
-| 1 | Ingredients & High Sugar |
-| 2 | Coffee, Tea & Beverage Taste |
-| 3 | Shipping, Packaging & Pricing |
-| 4 | Meal & Sauce Taste/Texture |
+| Live Tester | UI placeholder |
+| Batch CSV Analyzer | UI placeholder |
+| Dataset Insights | Implemented |
 
-### Largest Complaint Groups
+### Dataset Insights
 
-| Topic | Number of Reviews | Percentage |
-|---|---:|---:|
-| Shipping, Packaging & Pricing | 5,358 | 26.8% |
-| Coffee, Tea & Beverage Taste | 4,623 | 23.1% |
-| Meal & Sauce Taste/Texture | 4,235 | 21.2% |
+The implemented insights interface supports:
 
-These topics provide an exploratory overview of recurring themes in negative customer feedback.
+- Dataset summary KPIs.
+- Contradiction pattern analysis.
+- Topic summaries.
+- Visualization display.
+- Filtering flagged-review examples.
 
-Each review is assigned its strongest topic, although one review may contain multiple complaints.
+The complete insights content depends on the generated analysis files being available.
 
----
-
-## Visualizations
-
-The following figures are included in the repository under the `figures/` directory.
-
-### 1. Data Distribution
-
-![Member 1 Data Distribution](figures/member1_distribution.png)
-
-### 2. Logistic Regression Confusion Matrix
-
-![Logistic Regression Confusion Matrix](figures/confusion_val_Logistic_Regression.png)
-
-### 3. Linear SVM Confusion Matrix
-
-![Linear SVM Confusion Matrix](figures/confusion_val_Linear_SVM.png)
-
-### 4. Model Comparison
-
-![Model Comparison](figures/model_comparison.png)
-
-### 5. Precision–Recall Analysis
-
-![Precision Recall Curve](figures/precision_recall.png)
-
-### 6. Final Test Confusion Matrices
-
-![Test Confusion Matrices](figures/confusion_test.png)
-
-### 7. Rating Residual Threshold
-
-![Residual Threshold](figures/residual_threshold.png)
-
-### 8. Negative Review Topic Distribution
-
-![Topic Distribution](figures/topic_distribution.png)
-
----
-
-## Repository Structure
+## 9. Repository Structure
 
 ```text
 amazon-reviews-nlp/
@@ -359,27 +332,10 @@ amazon-reviews-nlp/
 │
 ├── data/
 │   └── processed/
-│       ├── representative_reviews.csv
-│       ├── synthetic_test.csv
-│       ├── synthetic_train.csv
-│       └── synthetic_val.csv
 │
 ├── figures/
-│   ├── confusion_test.png
-│   ├── confusion_val_Linear_SVM.png
-│   ├── confusion_val_Logistic_Regression.png
-│   ├── member1_distribution.png
-│   ├── model_comparison.png
-│   ├── precision_recall.png
-│   ├── residual_threshold.png
-│   └── topic_distribution.png
 │
 ├── models/
-│   ├── lda_topics.joblib
-│   ├── linear_svm.joblib
-│   ├── logistic_regression.joblib
-│   ├── rating_residual.joblib
-│   └── tfidf_vectorizers.joblib
 │
 ├── notebooks/
 │   ├── 01_eda_and_cleaning.ipynb
@@ -388,110 +344,144 @@ amazon-reviews-nlp/
 │   └── 04_topic_modeling_summarization.ipynb
 │
 ├── results/
-│   ├── feature_ablation_val.csv
-│   ├── model_comparison_val.csv
-│   ├── test_predictions.csv
-│   └── test_results.csv
 │
 ├── src/
-│   ├── __init__.py
 │   ├── inference.py
 │   ├── preprocessing.py
 │   ├── train_baseline.py
 │   └── train_transformer.py
 │
 ├── topics/
-│   ├── negative_reviews_with_topics.csv
-│   └── topic_keywords.csv
 │
 ├── ARCHITECTURE.md
 ├── PROJECT_ROADMAP.md
 ├── README.md
+├── requirements.txt
 └── system_architecture_amazon_reviews_nlp.md
 ```
 
+## 10. Installation and Usage
+
+### Clone the Repository
+
+```bash
+git clone https://github.com/maryamteama1/amazon-reviews-nlp.git
+cd amazon-reviews-nlp
+```
+
+### Create a Virtual Environment
+
+```bash
+python -m venv .venv
+```
+
+Activate it:
+
+**Windows:**
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+**Linux / macOS:**
+
+```bash
+source .venv/bin/activate
+```
+
+### Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### Run the Notebooks
+
+1. `01_eda_and_cleaning.ipynb` — Data exploration and preparation.
+2. `02_baseline_ml_and_topic_modeling.ipynb` — Traditional ML baselines and LDA.
+3. `03_transformer_sentiment.ipynb` — RoBERTa training and hybrid modeling.
+4. `04_topic_modeling_summarization.ipynb` — Contradiction inference and BERTopic analysis.
+
+A GPU runtime is recommended for transformer training.
+
+### Run the Streamlit Application
+
+```bash
+streamlit run app/streamlit_app.py
+```
+
+## 11. Artifacts and Data Management
+
+The project generates or uses:
+
+- Prepared and synthetic datasets.
+- TF-IDF vectorizers.
+- Traditional ML model files.
+- RoBERTa model checkpoints and tokenizers.
+- Hybrid model parameters.
+- Evaluation tables.
+- Prediction CSV files.
+- LDA and BERTopic outputs.
+- Confusion matrices.
+- Model comparison plots.
+- Calibration plots.
+- Topic visualizations.
+
+Large datasets and trained checkpoints may be stored externally rather than committed to GitHub.
+
+The inference pipeline requires the trained transformer model directories and hybrid parameters.
+
+The Dataset Insights interface expects:
+
+- `results/member4_insights_summary.json`
+- `results/member4_flagged_sample.csv`
+- `topics/member4_bertopic_summary.csv`
+- Corresponding `member4_*.png` figures in `figures/`
+
+## 12. Limitations and Future Work
+
+Current limitations:
+
+- Synthetic contradiction labels do not fully represent natural customer behavior.
+- A human-annotated real-review evaluation set is still needed.
+- Some product overlap across synthetic splits should be considered when interpreting model comparisons.
+- TF-IDF models have limited contextual understanding.
+- Topic modeling outputs require human interpretation.
+- Live Tester and Batch CSV Analyzer still need their inference integration.
+- Reproducible execution requires access to external datasets and trained model artifacts.
+
+### Future Improvements
+
+1. Complete Live Tester integration.
+2. Complete Batch CSV Analyzer integration.
+3. Record the latest transformer and hybrid model benchmarks.
+4. Evaluate on a human-annotated real-review dataset.
+5. Improve model explainability and prediction visualization.
+6. Complete reproducible artifact and environment documentation.
+
 ---
 
-## How to Run
-
-### Requirements
-
-The current baseline notebook uses:
+## Technologies Used
 
 - Python
-- pandas
+- Pandas
 - NumPy
+- Scikit-learn
 - Matplotlib
 - Seaborn
-- scikit-learn
-- SciPy
-- joblib
-- NLTK
-
-### Dataset Setup
-
-1. Obtain the original Amazon customer reviews CSV.
-2. Place it in the expected data directory.
-3. Run `01_eda_and_cleaning.ipynb`.
-4. Make sure the prepared train, validation, test, and real-review CSV files are available in the directory configured by the second notebook.
-5. Run `02_baseline_ml_and_topic_modeling.ipynb` from beginning to end.
-
-The second notebook generates the balanced synthetic dataset, trains the traditional models, evaluates their performance, performs the residual experiment, and runs LDA topic modeling.
-
-**Note:** The notebooks currently use local relative paths. You may need to adjust `DATA_DIR` and `OUTPUT_DIR` depending on your environment.
+- PyTorch
+- Hugging Face Transformers
+- RoBERTa
+- Sentence-Transformers
+- TF-IDF
+- Logistic Regression
+- Linear SVM
+- LDA
+- BERTopic
+- UMAP
+- HDBSCAN
+- Streamlit
 
 ---
 
-## Saved Artifacts
-
-The repository contains:
-
-- Trained Logistic Regression model.
-- Trained Linear SVM model.
-- TF-IDF vectorizers.
-- Expected-rating residual model.
-- Trained LDA model.
-- Validation and test result CSV files.
-- Synthetic test predictions.
-- Negative review topic assignments.
-- Topic keywords.
-- Eight evaluation and analysis figures.
-
-The saved classifier requires the same preprocessing and feature-construction functions used during training.
-
----
-
-## Limitations and Future Work
-
-### Current Limitations
-
-- Synthetic contradictions do not fully represent real-world review inconsistencies.
-- The source reviews are assumed to be consistent when synthetic examples are generated.
-- Real-world evaluation using the human-annotated Gold Standard set is still pending.
-- Linear TF-IDF models have limited ability to understand sarcasm, mixed opinions, and long-range context.
-- Three-star reviews are excluded from the current contradiction-classification experiment.
-- LDA topics are exploratory and may combine product categories with complaint causes.
-
-### Planned Improvements
-
-1. Evaluate the models using the human-annotated real-review dataset.
-2. Implement RoBERTa-based expected-rating prediction.
-3. Implement multimodal fusion using star rating, headline, and review body.
-4. Compare traditional topic modeling with BERTopic.
-5. Develop an inference and explanation module.
-6. Complete the Streamlit application for interactive review analysis and batch processing.
-7. Add a complete requirements file and reproducible environment setup.
-
----
-
-## Project Documentation
-
-- [System Architecture](ARCHITECTURE.md)
-- [Project Roadmap](PROJECT_ROADMAP.md)
-- [System Architecture Specification](system_architecture_amazon_reviews_nlp.md)
-- [EDA and Data Preparation Notebook](notebooks/01_eda_and_cleaning.ipynb)
-- [Traditional ML and Topic Modeling Notebook](notebooks/02_baseline_ml_and_topic_modeling.ipynb)
-
----
-
-**Project Focus:** NLP, Traditional Machine Learning, Sentiment Analysis, Rating–Text Contradiction Detection, and Topic Modeling.
+**Project Focus:** Natural Language Processing · Sentiment Analysis · Rating–Sentiment Contradiction Detection · Traditional Machine Learning · Transformer Models · Hybrid Modeling · Topic Modeling · BERTopic · Streamlit
