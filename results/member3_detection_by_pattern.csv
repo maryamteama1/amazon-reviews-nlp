@@ -1,0 +1,5 @@
+pattern,M2 Linear SVM (TF-IDF x polarity),M2 Residual tau=0.8 (TF-IDF),Baseline re-fit here (TF-IDF+LR residual),Track A (RoBERTa residual),Track B (RoBERTa fusion),Hybrid Ensemble
+consistent,0.142,0.312,0.288,0.052,1.0,0.052
+headline_swap,0.744,0.321,0.286,0.06,1.0,0.06
+rating_inversion,0.97,1.0,0.994,0.982,1.0,0.982
+rating_shift,0.88,0.91,0.861,0.849,1.0,0.849
